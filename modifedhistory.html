@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AquaFeeder — Feed History</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet"/>
+<style>
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --bg: #fcfcfc;
+  --surface: #ffffff;
+  --surface-2: #f4f5f7;
+  --border: #e8e9eb;
+  --border-strong: #d1d4d9;
+  --text: #1a1c1e;
+  --text-secondary: #656c75;
+  --text-tertiary: #9ea4ac;
+  --accent: #0d7c66;
+  --accent-bg: rgba(13,124,102,0.06);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.04);
+  --shadow-md: 0 12px 32px rgba(0,0,0,0.06);
+  --radius: 14px;
+  --radius-sm: 10px;
+}
+
+body { font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased;overflow-x:hidden; }
+
+@media print {
+  .no-print { display:none!important; }
+  body { background:#fff!important; }
+  .stat-card { border:1px solid #eee!important;box-shadow:none!important; }
+  thead { background:#f9f9f9!important; }
+}
+
+.veil { position:fixed;inset:0;background:#ffffff;z-index:900;pointer-events:none;opacity:0;transition:opacity 0.6s cubic-bezier(0.76,0,0.24,1); }
+.veil.in { opacity:1;pointer-events:all; }
+
+.page { max-width:860px;margin:0 auto;padding:24px 20px 100px; }
+
+header { display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--border);animation:fadeDown 0.5s ease both; }
+@keyframes fadeDown { from{opacity:0;transform:translateY(-12px);}to{opacity:1;transform:translateY(0);} }
+
+.back-btn { display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:100px;padding:9px 16px;font-size:0.78rem;font-weight:600;color:var(--text);cursor:pointer;text-decoration:none;transition:all 0.2s;box-shadow:var(--shadow-sm); }
+.back-btn:hover { background:var(--surface-2);border-color:var(--border-strong);transform:translateY(-1px); }
+
+.page-title-main { font-family:'DM Serif Display',serif;font-size:1.25rem;letter-spacing:-0.01em;color:var(--text); }
+.page-title-main em { font-style:italic;color:var(--text-secondary); }
+.page-title-sub { font-size:0.66rem;color:var(--text-tertiary);letter-spacing:0.12em;text-transform:uppercase;margin-top:2px;text-align:center;font-weight:600; }
+
+.label { font-size:0.68rem;font-weight:600;letter-spacing:0.12em;color:var(--text-tertiary);text-transform:uppercase;margin-bottom:12px; }
+
+/* Stats */
+.stats-row { display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;animation:fadeUp 0.5s ease 0.05s both; }
+.stat-card { background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 14px;text-align:center;box-shadow:var(--shadow-sm);transition:all 0.25s ease; }
+.stat-card:hover { box-shadow:var(--shadow-md);border-color:var(--border-strong);transform:translateY(-2px); }
+.stat-num { font-family:'DM Serif Display',serif;font-size:2rem;line-height:1;color:var(--text);margin-bottom:5px; }
+.stat-num.small { font-size:1.1rem;padding-top:6px; }
+.stat-label { font-size:0.63rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-tertiary); }
+
+/* Filters */
+.filter-row { display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;animation:fadeUp 0.5s ease 0.1s both; }
+.chip { padding:8px 18px;border-radius:100px;border:1px solid var(--border);background:var(--surface);color:var(--text-secondary);font-size:0.75rem;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap; }
+.chip:hover { border-color:var(--border-strong);color:var(--text);background:var(--surface-2); }
+.chip.active { background:var(--text);color:#fff;border-color:var(--text);box-shadow:0 4px 12px rgba(0,0,0,0.1); }
+
+/* Table card */
+.table-card { background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-sm);animation:fadeUp 0.5s ease 0.15s both; }
+
+/* Loader */
+.loader-wrap { padding:60px;display:flex;flex-direction:column;align-items:center;gap:16px; }
+.loader-ring { width:36px;height:36px;border-radius:50%;border:3px solid var(--surface-2);border-top-color:var(--accent);animation:spin 0.9s linear infinite; }
+@keyframes spin { to{transform:rotate(360deg);} }
+.loader-text { font-size:0.75rem;color:var(--text-tertiary);font-weight:500; }
+
+/* Table */
+table { width:100%;border-collapse:collapse; }
+thead tr { border-bottom:1px solid var(--border);background:var(--surface-2); }
+th { padding:14px 18px;text-align:left;font-size:0.67rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-tertiary); }
+tbody tr { border-bottom:1px solid var(--border);transition:background 0.2s; }
+tbody tr:last-child { border-bottom:none; }
+tbody tr:hover { background:#fafafa; }
+td { padding:14px 18px;font-size:0.88rem;color:var(--text);vertical-align:middle; }
+.td-date { font-size:0.78rem;color:var(--text-secondary);font-variant-numeric:tabular-nums;font-weight:500; }
+.td-time { font-family:'DM Serif Display',serif;font-size:1.05rem;font-weight:400;color:var(--text); }
+.td-source { font-size:0.72rem;color:var(--text-secondary); }
+
+/* Badges */
+.badge { display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:100px;font-size:0.68rem;font-weight:700;letter-spacing:0.02em;border:1px solid transparent; }
+.badge-schedule   { background:rgba(79,70,229,0.06);color:#4338ca;border-color:rgba(79,70,229,0.1); }
+.badge-instant    { background:rgba(229,72,77,0.06);color:#e5484d;border-color:rgba(229,72,77,0.1); }
+.badge-manual     { background:rgba(245,158,11,0.06);color:#b45309;border-color:rgba(245,158,11,0.1); }
+.badge-auto       { background:var(--accent-bg);color:var(--accent);border-color:rgba(13,124,102,0.12); }
+.badge-lowfood    { background:rgba(217,119,6,0.08);color:#d97706;border-color:rgba(217,119,6,0.15); }
+.badge-system     { background:rgba(100,116,139,0.07);color:#475569;border-color:rgba(100,116,139,0.12); }
+.badge-dot        { width:5px;height:5px;border-radius:50%; }
+.badge-schedule .badge-dot  { background:#4338ca; }
+.badge-instant  .badge-dot  { background:#e5484d; }
+.badge-manual   .badge-dot  { background:#b45309; }
+.badge-auto     .badge-dot  { background:var(--accent); }
+.badge-lowfood  .badge-dot  { background:#d97706; }
+.badge-system   .badge-dot  { background:#475569; }
+
+/* Source pill */
+.src-pill { display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:100px;font-size:0.65rem;font-weight:600;background:var(--surface-2);border:1px solid var(--border);color:var(--text-secondary); }
+.src-esp32    { background:rgba(13,124,102,0.05);border-color:rgba(13,124,102,0.15);color:var(--accent); }
+.src-physical { background:rgba(79,70,229,0.05);border-color:rgba(79,70,229,0.12);color:#4338ca; }
+.src-ui       { background:rgba(229,72,77,0.05);border-color:rgba(229,72,77,0.1);color:#e5484d; }
+.src-lowfood  { background:rgba(217,119,6,0.06);border-color:rgba(217,119,6,0.15);color:#d97706; }
+.src-system   { background:rgba(100,116,139,0.06);border-color:rgba(100,116,139,0.12);color:#475569; }
+
+/* Empty / Error */
+.empty-state { padding:60px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px; }
+.empty-icon { width:52px;height:52px;background:var(--surface-2);border-radius:14px;display:flex;align-items:center;justify-content:center; }
+.empty-title { font-size:1rem;font-weight:600;color:var(--text); }
+.empty-sub { font-size:0.8rem;color:var(--text-tertiary); }
+
+/* Float nav */
+.float-nav { position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,0.85);backdrop-filter:blur(12px) saturate(1.8);border:1px solid var(--border);border-radius:100px;box-shadow:0 10px 30px rgba(0,0,0,0.08);display:flex;align-items:center;padding:6px;gap:2px;z-index:50; }
+.nav-btn { width:46px;height:38px;background:transparent;border:none;border-radius:100px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;color:var(--text-secondary); }
+.nav-btn:hover { background:var(--surface-2);color:var(--text); }
+.nav-btn.active { background:var(--text);color:#fff; }
+.nav-divider { width:1px;height:20px;background:var(--border);margin:0 4px; }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);} }
+
+@media (max-width:600px) {
+  .stats-row { grid-template-columns:1fr 1fr; }
+  .stats-row .stat-card:nth-child(3),
+  .stats-row .stat-card:nth-child(4) { grid-column:span 1; }
+  .col-source { display:none; }
+}
+@media (max-width:400px) {
+  th:first-child, td:first-child { display:none; }
+}
+</style>
+</head>
+<body>
+
+<div class="veil" id="pageVeil"></div>
+<div class="page">
+
+  <header>
+    <button class="back-btn" onclick="navigateTo('modified.html')">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 2L4 7L9 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back
+    </button>
+    <div style="text-align:center;">
+      <div class="page-title-main">Feed <em>History</em></div>
+      <div class="page-title-sub">All Events — ESP32 + UI</div>
+    </div>
+    <button class="back-btn no-print" onclick="window.print()">Print</button>
+  </header>
+
+  <div class="label">Summary</div>
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-num" id="totalFeeds">—</div>
+      <div class="stat-label">Total Feeds</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="todayFeeds">—</div>
+      <div class="stat-label">Today</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="autoFeeds">—</div>
+      <div class="stat-label">Auto (ESP32)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num small" id="lastFeedTime">—</div>
+      <div class="stat-label">Last Feed</div>
+    </div>
+  </div>
+
+  <div class="label">Records</div>
+  <div class="filter-row no-print">
+    <button class="chip active" data-filter="all">All Events</button>
+    <button class="chip" data-filter="instant">Instant</button>
+    <button class="chip" data-filter="scheduled">Scheduled</button>
+    <button class="chip" data-filter="manual">Manual</button>
+    <button class="chip" data-filter="auto">Auto (ESP32)</button>
+    <button class="chip" data-filter="lowfood">Low Food</button>
+    <button class="chip" data-filter="system">System</button>
+  </div>
+
+  <div class="table-card">
+    <div class="loader-wrap" id="loader">
+      <div class="loader-ring"></div>
+      <div class="loader-text">Fetching records…</div>
+    </div>
+    <table id="history-table" style="display:none;">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Time</th>
+          <th>Event</th>
+          <th class="col-source">Source</th>
+        </tr>
+      </thead>
+      <tbody id="history-body"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<div class="float-nav no-print">
+  <button class="nav-btn" onclick="navigateTo('modified.html')">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 8L9 2L16 8V16H12V12H6V16H2V8Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/></svg>
+  </button>
+  <div class="nav-divider"></div>
+  <button class="nav-btn" onclick="navigateTo('prediction.html')">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="1.5" y="1.5" width="15" height="15" rx="3.5" stroke="currentColor" stroke-width="2"/><path d="M5 13L7.5 9.5L10 12L12.5 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div class="nav-divider"></div>
+  <button class="nav-btn active">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 5h12M3 9h8M3 13h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  </button>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import {
+  getFirestore, collection, query, orderBy, onSnapshot
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+// ── Firebase Config ───────────────────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyBinPxEYwE-vs-MTKCld3E2du9GytTClQg",
+  authDomain: "aquafeeder-aa1aa.firebaseapp.com",
+  projectId: "aquafeeder-aa1aa",
+  storageBucket: "aquafeeder-aa1aa.firebasestorage.app",
+  messagingSenderId: "274023266750",
+  appId: "1:274023266750:web:fd918dea16bbd0d53161ef",
+  measurementId: "G-NS2YP1JDBC"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let allEntries    = [];
+let currentFilter = "all";
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+window.navigateTo = (url) => {
+  document.getElementById("pageVeil").classList.add("in");
+  setTimeout(() => { window.location.href = "./" + url; }, 650);
+};
+
+// ── Event classification ──────────────────────────────────────────────────────
+// Returns { badgeClass, label, filterKey }
+function classifyEvent(event, source) {
+  const ev  = (event  || "").toLowerCase();
+  const src = (source || "").toLowerCase();
+
+  // Low Food Mode system events
+  if (ev.includes("low food mode")) {
+    return { badgeClass:"badge-lowfood", label: event, filterKey:"lowfood" };
+  }
+  // Schedule Set events (not an actual dispense — system event)
+  if (ev.startsWith("schedule set")) {
+    return { badgeClass:"badge-system", label: event, filterKey:"system" };
+  }
+  // Auto scheduled (ESP32 triggered)
+  if (ev.startsWith("auto") || ev.includes("scheduled") && src.includes("schedule")) {
+    return { badgeClass:"badge-auto", label: event, filterKey:"auto" };
+  }
+  if (ev === "instant") {
+    return { badgeClass:"badge-instant", label:"Instant", filterKey:"instant" };
+  }
+  if (ev === "manual") {
+    return { badgeClass:"badge-manual", label:"Manual", filterKey:"manual" };
+  }
+  if (ev === "scheduled") {
+    return { badgeClass:"badge-schedule", label:"Scheduled", filterKey:"scheduled" };
+  }
+  // Fallback — try to match by source
+  if (src.includes("physical button")) {
+    return { badgeClass:"badge-schedule", label: event || "Button Feed", filterKey:"instant" };
+  }
+  return { badgeClass:"badge-auto", label: event || "Feed", filterKey:"auto" };
+}
+
+// ── Source pill ───────────────────────────────────────────────────────────────
+function getSourcePill(source) {
+  const src = (source || "").toLowerCase();
+  if (!source || source === "unknown") return `<span class="src-pill">Unknown</span>`;
+  if (src.includes("physical button")) return `<span class="src-pill src-physical">📍 Physical Button</span>`;
+  if (src.includes("low food"))        return `<span class="src-pill src-lowfood">⚠ Low Food Mode</span>`;
+  if (src.includes("ui button"))       return `<span class="src-pill src-ui">🖥 UI Button</span>`;
+  if (src.includes("ui schedule"))     return `<span class="src-pill src-ui">🖥 UI Schedule</span>`;
+  if (src.includes("ui"))              return `<span class="src-pill src-ui">🖥 UI</span>`;
+  if (src.includes("schedule") && src.includes("hr")) return `<span class="src-pill src-esp32">⚙ ESP32 Auto</span>`;
+  if (src.includes("system"))          return `<span class="src-pill src-system">⚙ System</span>`;
+  return `<span class="src-pill">${source}</span>`;
+}
+
+// ── Render table ──────────────────────────────────────────────────────────────
+function renderEntries(entries) {
+  const tbody = document.getElementById("history-body");
+  tbody.innerHTML = "";
+
+  if (!entries.length) {
+    tbody.innerHTML = `
+      <tr><td colspan="4">
+        <div class="empty-state">
+          <div class="empty-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h7" stroke="#9ea4ac" stroke-width="2" stroke-linecap="round"/></svg>
+          </div>
+          <div class="empty-title">No records found</div>
+          <div class="empty-sub">Feed your fish to see logs here</div>
+        </div>
+      </td></tr>`;
+    return;
+  }
+
+  entries.forEach(e => {
+    const { badgeClass, label } = classifyEvent(e.event, e.source);
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td class="td-date">${e.date || "—"}</td>
+      <td class="td-time">${e.time || "—"}</td>
+      <td><span class="badge ${badgeClass}"><span class="badge-dot"></span>${label}</span></td>
+      <td class="col-source">${getSourcePill(e.source)}</td>`;
+    tbody.appendChild(row);
+  });
+}
+
+// ── Filter ────────────────────────────────────────────────────────────────────
+function applyFilter(entries, filter) {
+  if (filter === "all") return entries;
+  return entries.filter(e => {
+    const { filterKey } = classifyEvent(e.event, e.source);
+    return filterKey === filter;
+  });
+}
+
+// ── Update stats ──────────────────────────────────────────────────────────────
+function updateStats(data) {
+  const todayStr = new Date().toLocaleDateString("en-US", {month:"2-digit", day:"2-digit", year:"numeric"});
+
+  // Count only actual dispense events
+  const feedEvents = data.filter(e => {
+    const { filterKey } = classifyEvent(e.event, e.source);
+    return ["instant","scheduled","manual","auto"].includes(filterKey);
+  });
+
+  const todayCount = feedEvents.filter(e => e.date === todayStr).length;
+  const autoCount  = feedEvents.filter(e => classifyEvent(e.event, e.source).filterKey === "auto").length;
+
+  document.getElementById("totalFeeds").textContent  = feedEvents.length;
+  document.getElementById("todayFeeds").textContent  = todayCount;
+  document.getElementById("autoFeeds").textContent   = autoCount;
+  document.getElementById("lastFeedTime").textContent = feedEvents.length ? feedEvents[0].time : "—";
+}
+
+// ── Firebase real-time listener ───────────────────────────────────────────────
+function loadHistory() {
+  const q = query(collection(db, "feeding_history"), orderBy("timestamp", "desc"));
+
+  onSnapshot(q, (snapshot) => {
+    document.getElementById("loader").style.display        = "none";
+    document.getElementById("history-table").style.display = "table";
+
+    allEntries = snapshot.docs.map(d => d.data());
+    updateStats(allEntries);
+    renderEntries(applyFilter(allEntries, currentFilter));
+
+  }, (error) => {
+    console.error("Firestore error:", error);
+    document.getElementById("loader").innerHTML = `
+      <div style="text-align:center;padding:20px;">
+        <div style="color:#e5484d;font-weight:600;margin-bottom:8px;">Firebase connection failed</div>
+        <div style="color:#9ea4ac;font-size:0.78rem;">Check Firestore security rules.<br>Firebase Console → Firestore → Rules → allow read, write</div>
+      </div>`;
+  });
+}
+
+// ── Filter chips ──────────────────────────────────────────────────────────────
+document.querySelectorAll(".chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    document.querySelector(".chip.active").classList.remove("active");
+    chip.classList.add("active");
+    currentFilter = chip.dataset.filter;
+    renderEntries(applyFilter(allEntries, currentFilter));
+  });
+});
+
+// ── Page load ─────────────────────────────────────────────────────────────────
+window.addEventListener("load", () => {
+  loadHistory();
+  const veil = document.getElementById("pageVeil");
+  veil.style.cssText = "opacity:1;transition:none";
+  requestAnimationFrame(() => {
+    veil.style.cssText = "opacity:0;transition:opacity 0.6s cubic-bezier(0.76,0,0.24,1)";
+  });
+});
+</script>
+</body>
+</html>

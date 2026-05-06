@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AquaFeeder — Control Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet"/>
+<style>
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --bg: #fcfcfc;
+  --surface: #ffffff;
+  --surface-2: #f4f5f7;
+  --border: #e8e9eb;
+  --border-strong: #d1d4d9;
+  --text: #1a1c1e;
+  --text-secondary: #656c75;
+  --text-tertiary: #9ea4ac;
+  --accent: #0d7c66;
+  --accent-bg: rgba(13,124,102,0.06);
+  --danger: #e5484d;
+  --warn: #d97706;
+  --warn-bg: rgba(217,119,6,0.07);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.04);
+  --shadow-md: 0 12px 32px rgba(0,0,0,0.06);
+  --radius: 14px;
+  --radius-sm: 10px;
+}
+body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; -webkit-font-smoothing:antialiased; }
+@media print { .no-print{display:none!important;} .veil{display:none!important;} body{background:#fff!important;} }
+
+.veil { position:fixed;inset:0;background:#ffffff;z-index:900;pointer-events:none;opacity:0;transition:opacity 0.6s cubic-bezier(0.76,0,0.24,1); }
+.veil.in { opacity:1;pointer-events:all; }
+
+.op-overlay { position:fixed;inset:0;z-index:800;background:rgba(255,255,255,0.85);backdrop-filter:blur(10px) saturate(1.8);display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px; }
+.op-overlay.show { display:flex; }
+.spinner { width:40px;height:40px;border-radius:50%;border:3px solid var(--surface-2);border-top-color:var(--accent);animation:spin 0.9s linear infinite; }
+@keyframes spin { to{transform:rotate(360deg);} }
+.op-label { font-size:0.95rem;font-weight:600;color:var(--text); }
+.op-sub { font-size:0.8rem;color:var(--text-secondary); }
+
+.page { max-width:780px;margin:0 auto;padding:24px 20px 100px; }
+
+header { display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--border);animation:fadeDown 0.5s ease both; }
+@keyframes fadeDown { from{opacity:0;transform:translateY(-12px);}to{opacity:1;transform:translateY(0);} }
+
+.logo-group { display:flex;align-items:center;gap:12px; }
+.logo-icon { width:42px;height:42px;background:var(--text);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0; }
+.logo-text-main { font-family:'DM Serif Display',serif;font-size:1.2rem;letter-spacing:-0.01em;color:var(--text);line-height:1.1; }
+.logo-text-main em { font-style:italic; }
+.logo-text-sub { font-size:0.68rem;color:var(--text-tertiary);letter-spacing:0.1em;font-weight:400;text-transform:uppercase;margin-top:1px; }
+.header-right { display:flex;align-items:center;gap:12px; }
+.live-pill { display:flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--border);border-radius:100px;padding:6px 14px;box-shadow:var(--shadow-sm); }
+.live-dot { width:6px;height:6px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,0.2);animation:pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{box-shadow:0 0 0 2px rgba(34,197,94,0.2);}50%{box-shadow:0 0 0 4px rgba(34,197,94,0.15);} }
+.live-text { font-size:0.68rem;font-weight:500;color:var(--text-secondary);letter-spacing:0.04em; }
+.clock { font-family:'DM Serif Display',serif;font-size:1.05rem;color:var(--text);font-variant-numeric:tabular-nums; }
+
+.label { font-size:0.68rem;font-weight:600;letter-spacing:0.12em;color:var(--text-tertiary);text-transform:uppercase;margin-bottom:12px; }
+
+.card { background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);transition:all 0.25s cubic-bezier(0.4,0,0.2,1); }
+.card:hover { border-color:var(--border-strong);box-shadow:var(--shadow-md);transform:translateY(-2px); }
+
+/* Stats */
+.stats-row { display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px;animation:fadeUp 0.5s ease 0.03s both; }
+.stat-card { background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 14px;text-align:center;box-shadow:var(--shadow-sm);transition:all 0.25s ease; }
+.stat-card:hover { box-shadow:var(--shadow-md);border-color:var(--border-strong);transform:translateY(-2px); }
+.stat-num { font-family:'DM Serif Display',serif;font-size:2rem;line-height:1;color:var(--text);margin-bottom:5px; }
+.stat-num.small { font-size:1.15rem;padding-top:5px; }
+.stat-lbl { font-size:0.63rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-tertiary); }
+
+/* IP Card */
+.ip-card { padding:18px 20px;margin-bottom:20px;animation:fadeUp 0.5s ease 0.05s both; }
+.ip-inner { display:flex;gap:10px;align-items:center; }
+.ip-input { flex:1;padding:10px 14px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);font-family:'DM Sans',monospace;font-size:0.85rem;color:var(--text);outline:none;letter-spacing:0.04em;transition:border-color 0.2s,box-shadow 0.2s,background 0.2s; }
+.ip-input::placeholder { color:var(--text-tertiary); }
+.ip-input:focus { border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(13,124,102,0.1); }
+.ip-label { font-size:0.72rem;color:var(--text-secondary);margin-bottom:10px;font-weight:500; }
+.ip-status { font-size:0.7rem;color:var(--text-tertiary);margin-top:8px;display:flex;align-items:center;gap:6px; }
+.ip-dot { width:5px;height:5px;border-radius:50%;background:var(--text-tertiary);flex-shrink:0;transition:background 0.3s; }
+.ip-dot.ok { background:#22c55e; }
+.ip-dot.err { background:var(--danger); }
+
+/* Feed Grid */
+.feed-grid { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;animation:fadeUp 0.5s ease 0.1s both; }
+.feed-btn { padding:20px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:all 0.2s;text-align:left;color:var(--text);box-shadow:var(--shadow-sm);position:relative;overflow:hidden; }
+.feed-btn:hover { border-color:var(--border-strong);box-shadow:var(--shadow-md); }
+.feed-btn:active { transform:scale(0.98); }
+.feed-btn:disabled { opacity:0.5;cursor:not-allowed;pointer-events:none; }
+.feed-icon-wrap { width:36px;height:36px;background:var(--surface-2);border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:4px;border:1px solid var(--border); }
+.feed-name { font-size:0.9rem;font-weight:600;color:var(--text);line-height:1.2; }
+.feed-freq { font-size:0.65rem;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-tertiary); }
+.feed-btn.instant { background:var(--text);color:#fff;border-color:var(--text);grid-column:1/-1;flex-direction:row;align-items:center;justify-content:center;padding:17px;gap:10px; }
+.feed-btn.instant .feed-name { color:#fff;font-size:0.95rem; }
+.feed-btn.instant .feed-icon-wrap { background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.15); }
+.feed-btn.instant:hover { background:#333;border-color:#333; }
+
+/* Low Food Mode Banner */
+.low-food-banner { display:none;background:var(--warn-bg);border:1px solid rgba(217,119,6,0.2);border-radius:var(--radius);padding:14px 18px;margin-bottom:10px;align-items:center;gap:12px;animation:fadeUp 0.4s ease both; }
+.low-food-banner.visible { display:flex; }
+.low-food-banner-icon { width:32px;height:32px;background:rgba(217,119,6,0.1);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0; }
+.low-food-banner-text { flex:1; }
+.low-food-banner-title { font-size:0.82rem;font-weight:700;color:var(--warn);margin-bottom:2px; }
+.low-food-banner-sub { font-size:0.72rem;color:var(--text-secondary); }
+
+/* Low Food Mode Card */
+.low-food-card { padding:20px;margin-bottom:20px;animation:fadeUp 0.5s ease 0.12s both;border-color:var(--border); }
+.low-food-card.active { border-color:rgba(217,119,6,0.35);background:var(--warn-bg); }
+.low-food-header { display:flex;align-items:center;justify-content:space-between;margin-bottom:10px; }
+.low-food-title-group { display:flex;align-items:center;gap:10px; }
+.low-food-icon { width:38px;height:38px;background:var(--surface-2);border-radius:10px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);flex-shrink:0; }
+.low-food-card.active .low-food-icon { background:rgba(217,119,6,0.1);border-color:rgba(217,119,6,0.2); }
+.low-food-name { font-size:0.95rem;font-weight:600;color:var(--text); }
+.low-food-desc { font-size:0.72rem;color:var(--text-secondary);line-height:1.45; }
+/* Toggle switch */
+.toggle-wrap { display:flex;align-items:center;gap:10px; }
+.toggle-label { font-size:0.72rem;font-weight:600;color:var(--text-tertiary); }
+.toggle { position:relative;width:44px;height:24px;cursor:pointer; }
+.toggle input { opacity:0;width:0;height:0;position:absolute; }
+.toggle-track { position:absolute;inset:0;background:var(--border-strong);border-radius:100px;transition:background 0.3s; }
+.toggle input:checked + .toggle-track { background:var(--warn); }
+.toggle-thumb { position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform 0.3s;box-shadow:0 1px 4px rgba(0,0,0,0.15); }
+.toggle input:checked ~ .toggle-thumb { transform:translateX(20px); }
+
+/* Two-col */
+.two-col { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;animation:fadeUp 0.5s ease 0.15s both; }
+.panel { padding:20px; }
+.metric-label { font-size:0.68rem;font-weight:500;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px; }
+.metric-value { font-family:'DM Serif Display',serif;font-size:1.2rem;color:var(--text);letter-spacing:-0.01em;line-height:1.2; }
+.time-row { display:flex;gap:8px;align-items:center;margin-bottom:16px; }
+input[type="time"] { flex:1;padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);font-family:'DM Sans',sans-serif;font-size:0.85rem;color:var(--text);outline:none;transition:border-color 0.2s,background 0.2s; }
+input[type="time"]:focus { border-color:var(--accent);background:#fff; }
+.food-bar-bg { height:4px;background:var(--surface-2);border-radius:100px;overflow:hidden;margin-top:8px;border:1px solid var(--border); }
+.food-bar-fill { height:100%;background:var(--accent);border-radius:100px;transition:width 1s ease; }
+
+.btn { padding:10px 18px;background:var(--text);color:#fff;border:none;border-radius:var(--radius-sm);font-family:'DM Sans',sans-serif;font-size:0.82rem;font-weight:600;cursor:pointer;transition:all 0.2s;letter-spacing:0.02em;white-space:nowrap; }
+.btn:hover { opacity:0.9;transform:translateY(-1px); }
+.btn:active { transform:scale(0.97); }
+.btn-accent { background:var(--accent); }
+.btn-warn { background:var(--warn); }
+
+/* Action cards */
+.action-row { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;animation:fadeUp 0.5s ease 0.2s both; }
+.action-card { padding:22px;text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:8px;cursor:pointer;transition:all 0.2s; }
+.action-icon { width:44px;height:44px;background:var(--accent-bg);border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:4px; }
+.action-title { font-size:0.95rem;font-weight:600;color:var(--text); }
+.action-desc { font-size:0.75rem;color:var(--text-secondary);line-height:1.45; }
+.action-arrow { font-size:0.8rem;color:var(--text-tertiary);margin-top:auto; }
+
+.toast { position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--text);color:#fff;padding:12px 20px;border-radius:100px;font-size:0.8rem;font-weight:500;letter-spacing:0.02em;opacity:0;transition:all 0.3s;z-index:600;white-space:nowrap;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,0.2); }
+.toast.show { opacity:1;transform:translateX(-50%) translateY(0); }
+
+.float-nav { position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,0.85);backdrop-filter:blur(12px) saturate(1.8);border:1px solid var(--border);border-radius:100px;box-shadow:0 10px 30px rgba(0,0,0,0.08);display:flex;align-items:center;padding:6px;gap:2px;z-index:50; }
+.nav-btn { width:46px;height:38px;background:transparent;border:none;border-radius:100px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;position:relative;color:var(--text-secondary); }
+.nav-btn:hover { background:var(--surface-2);color:var(--text); }
+.nav-btn.active { background:var(--text);color:#fff; }
+.nav-btn .notif { position:absolute;top:6px;right:6px;width:6px;height:6px;background:#ef4444;border-radius:50%;border:2px solid var(--surface); }
+.nav-divider { width:1px;height:20px;background:var(--border);margin:0 4px; }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);} }
+
+@media (max-width:480px) {
+  .two-col,.action-row { grid-template-columns:1fr; }
+  .feed-grid { grid-template-columns:1fr; }
+  .feed-btn.instant { grid-column:unset; }
+  header .clock { display:none; }
+  .stats-row { grid-template-columns:1fr 1fr; }
+  .stats-row .stat-card:last-child { grid-column:1/-1; }
+}
+</style>
+</head>
+<body>
+
+<div class="veil" id="pageVeil"></div>
+
+<div class="op-overlay" id="opOverlay">
+  <div class="spinner"></div>
+  <div class="op-label" id="opLabel">Processing</div>
+  <div class="op-sub" id="opSub">Please wait…</div>
+</div>
+
+<div class="page">
+
+  <header>
+    <div class="logo-group">
+      <div class="logo-icon">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+          <path d="M3 11C3 11 6.5 6 11 6C15.5 6 19 11 19 11C19 11 15.5 16 11 16C6.5 16 3 11 3 11Z" stroke="white" stroke-width="1.4" fill="none"/>
+          <circle cx="9" cy="10" r="1.5" fill="white"/>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-text-main">Aqua<em>feeder</em></div>
+        <div class="logo-text-sub">Control Hub</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="live-pill">
+        <div class="live-dot"></div>
+        <span class="live-text">Live</span>
+      </div>
+      <div class="clock" id="clockDisplay">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- Low Food Warning Banner (shown when mode is active) -->
+  <div class="low-food-banner" id="lowFoodBanner">
+    <div class="low-food-banner-icon">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 2L16 15H2L9 2Z" stroke="#d97706" stroke-width="1.5" stroke-linejoin="round" fill="none"/><path d="M9 7V10" stroke="#d97706" stroke-width="1.5" stroke-linecap="round"/><circle cx="9" cy="13" r="0.75" fill="#d97706"/></svg>
+    </div>
+    <div class="low-food-banner-text">
+      <div class="low-food-banner-title">⚠ Low Food Mode Active</div>
+      <div class="low-food-banner-sub">Feeder is locked to 24-hour intervals to conserve remaining food</div>
+    </div>
+  </div>
+
+  <!-- Live Stats -->
+  <div class="label">Today's Summary</div>
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-num" id="statTotal">—</div>
+      <div class="stat-lbl">Total Feeds</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="statToday">—</div>
+      <div class="stat-lbl">Today</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num small" id="statLastTime">—</div>
+      <div class="stat-lbl">Last Feed</div>
+    </div>
+  </div>
+
+  <!-- ESP IP -->
+  <div class="label">Device Configuration</div>
+  <div class="card ip-card">
+    <div class="ip-label">ESP32 IP Address</div>
+    <div class="ip-inner">
+      <input class="ip-input" id="espIP" type="text" placeholder="192.168.1.x" spellcheck="false"/>
+      <button class="btn" id="saveIPBtn">Save</button>
+      <button class="btn btn-accent" id="pingBtn">Ping</button>
+    </div>
+    <div class="ip-status">
+      <span class="ip-dot" id="ipDot"></span>
+      <span id="ipStatusText">Enter ESP32 IP and save</span>
+    </div>
+  </div>
+
+  <!-- Feed Schedule -->
+  <div class="label">Feeding Schedule</div>
+  <div class="feed-grid">
+    <button class="feed-btn" data-path="/feed8" data-type="Scheduled">
+      <div class="feed-icon-wrap">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.3"/><path d="M9 5.5V9L11.5 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      </div>
+      <div class="feed-name">Every 8 Hours</div>
+      <div class="feed-freq">3× daily</div>
+    </button>
+    <button class="feed-btn" data-path="/feed12" data-type="Scheduled">
+      <div class="feed-icon-wrap">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.3"/><path d="M9 5.5V9L12 9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      </div>
+      <div class="feed-name">Every 12 Hours</div>
+      <div class="feed-freq">2× daily</div>
+    </button>
+    <button class="feed-btn" data-path="/feed24" data-type="Scheduled">
+      <div class="feed-icon-wrap">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="2.5" y="3.5" width="13" height="11" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 7H15.5M6 2V5M12 2V5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      </div>
+      <div class="feed-name">Every 24 Hours</div>
+      <div class="feed-freq">1× daily</div>
+    </button>
+    <button class="feed-btn instant" data-path="/feedNow" data-type="Instant">
+      <div class="feed-icon-wrap">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M10 2L4 10H9L8 16L14 8H9L10 2Z" stroke="white" stroke-width="1.3" stroke-linejoin="round" fill="none"/></svg>
+      </div>
+      <div class="feed-name">Feed Now</div>
+    </button>
+  </div>
+
+  <!-- Manual + Status -->
+  <div class="label">Status</div>
+  <div class="two-col">
+    <div class="card panel">
+      <div class="metric-label">Manual Schedule</div>
+      <div class="time-row">
+        <input type="time" id="manualTime"/>
+        <button class="btn" id="setManualFeedBtn">Set</button>
+      </div>
+      <div class="metric-label">Next Scheduled</div>
+      <div class="metric-value" id="manualScheduled" style="font-size:0.95rem;">Not set</div>
+    </div>
+    <div class="card panel">
+      <div class="metric-label" style="margin-bottom:4px;">Last Feed Event</div>
+      <div class="metric-value" id="lastFeed" style="font-size:0.85rem;margin-bottom:16px;">Loading…</div>
+      <div class="metric-label">Food Level</div>
+      <div class="metric-value" id="foodLevel" style="font-size:0.95rem;">—</div>
+      <div class="food-bar-bg"><div class="food-bar-fill" id="foodBar" style="width:70%"></div></div>
+    </div>
+  </div>
+
+  <!-- ── LOW FOOD WARNING MODE ─────────────────────────────────────────────── -->
+  <div class="label">Conservation</div>
+  <div class="card low-food-card" id="lowFoodCard">
+    <div class="low-food-header">
+      <div class="low-food-title-group">
+        <div class="low-food-icon" id="lowFoodIconWrap">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2L17.5 16H2.5L10 2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill="none"/><path d="M10 8V11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="10" cy="14" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div>
+          <div class="low-food-name">Low Food Warning Mode</div>
+          <div class="low-food-desc">When enabled, overrides all schedules to dispense only once every 24 hours.<br>Keeps fish fed even if you can't refill for days.</div>
+        </div>
+      </div>
+      <div class="toggle-wrap">
+        <span class="toggle-label" id="toggleLabel">OFF</span>
+        <label class="toggle">
+          <input type="checkbox" id="lowFoodToggle"/>
+          <span class="toggle-track"></span>
+          <span class="toggle-thumb"></span>
+        </label>
+      </div>
+    </div>
+    <div id="lowFoodStatus" style="font-size:0.72rem;color:var(--text-tertiary);padding-top:4px;">
+      Schedule: normal operation
+    </div>
+  </div>
+
+  <!-- Tools -->
+  <div class="label">Tools</div>
+  <div class="action-row">
+    <a class="card action-card" href="#" onclick="navigateTo('prediction.html');return false;">
+      <div class="action-icon">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="2" y="2" width="18" height="18" rx="4" stroke="var(--accent)" stroke-width="1.5"/><path d="M7 15L10 11L12.5 13.5L15 9" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="action-title">AI Prediction</div>
+      <div class="action-desc">Identify your fish breed from camera or image upload</div>
+      <div class="action-arrow">→</div>
+    </a>
+    <a class="card action-card" href="#" onclick="navigateTo('modifedhistory.html');return false;">
+      <div class="action-icon">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M4 6h14M4 11h10M4 16h7" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+      <div class="action-title">Feed History</div>
+      <div class="action-desc">View complete feeding log including all auto-scheduled & button events</div>
+      <div class="action-arrow">→</div>
+    </a>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="float-nav no-print">
+  <button class="nav-btn active">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 8L9 2L16 8V16H12V12H6V16H2V8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" fill="none"/></svg>
+  </button>
+  <div class="nav-divider"></div>
+  <button class="nav-btn" onclick="document.getElementById('manualTime').focus()">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M9 5.5V9L11.5 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+  </button>
+  <div class="nav-divider"></div>
+  <button class="nav-btn" onclick="navigateTo('prediction.html')">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="1.5" y="1.5" width="15" height="15" rx="3.5" stroke="currentColor" stroke-width="1.5"/><path d="M5 13L7.5 9.5L10 12L12.5 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div class="nav-divider"></div>
+  <button class="nav-btn" onclick="navigateTo('modifedhistory.html')">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 5h12M3 9h8M3 13h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <div class="notif"></div>
+  </button>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import {
+  getFirestore, collection, addDoc, serverTimestamp,
+  query, orderBy, onSnapshot
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+// ── Firebase Config ───────────────────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyBinPxEYwE-vs-MTKCld3E2du9GytTClQg",
+  authDomain: "aquafeeder-aa1aa.firebaseapp.com",
+  projectId: "aquafeeder-aa1aa",
+  storageBucket: "aquafeeder-aa1aa.firebasestorage.app",
+  messagingSenderId: "274023266750",
+  appId: "1:274023266750:web:fd918dea16bbd0d53161ef",
+  measurementId: "G-NS2YP1JDBC"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let espIP = localStorage.getItem("espIP") || "";
+let manualFeedTarget = null;
+let manualFeedFired  = false;
+let lowFoodModeState = localStorage.getItem("lowFoodMode") === "true";
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+document.getElementById("espIP").value = espIP;
+if (espIP) setIPStatus("saved", `Saved: ${espIP}`);
+
+// Restore low food toggle state from localStorage
+const toggle = document.getElementById("lowFoodToggle");
+toggle.checked = lowFoodModeState;
+updateLowFoodUI(lowFoodModeState);
+
+// ── Clock + manual schedule ───────────────────────────────────────────────────
+setInterval(() => {
+  const now = new Date();
+  document.getElementById("clockDisplay").textContent =
+    now.toLocaleTimeString("en-US", {hour12:false, hour:"2-digit", minute:"2-digit", second:"2-digit"});
+
+  if (manualFeedTarget && !manualFeedFired && now >= manualFeedTarget) {
+    manualFeedFired = true;
+    document.getElementById("manualScheduled").textContent = "Not set";
+    showToast("Executing scheduled manual feed…");
+    sendFeedCommand("/feedNow", "Manual", "Manual Schedule");
+  }
+}, 1000);
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+window.showToast = (msg, err=false) => {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.background = err ? "#ef4444" : "#1a1c1e";
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 3500);
+};
+
+const showOp = (label, sub="") => {
+  document.getElementById("opLabel").textContent = label;
+  document.getElementById("opSub").textContent   = sub;
+  document.getElementById("opOverlay").classList.add("show");
+};
+const hideOp = () => document.getElementById("opOverlay").classList.remove("show");
+
+window.navigateTo = (url) => {
+  document.getElementById("pageVeil").classList.add("in");
+  setTimeout(() => { window.location.href = "./" + url; }, 650);
+};
+
+function setIPStatus(state, msg) {
+  const dot = document.getElementById("ipDot");
+  dot.className = "ip-dot" + (state==="ok" ? " ok" : state==="err" ? " err" : "");
+  document.getElementById("ipStatusText").textContent = msg;
+}
+
+// ── IP Save ───────────────────────────────────────────────────────────────────
+document.getElementById("saveIPBtn").addEventListener("click", () => {
+  const val = document.getElementById("espIP").value.trim();
+  if (!val) { showToast("Enter a valid IP address", true); return; }
+  espIP = val;
+  localStorage.setItem("espIP", espIP);
+  setIPStatus("saved", `Saved: ${espIP}`);
+  showToast("IP saved ✓");
+});
+
+// ── Ping ──────────────────────────────────────────────────────────────────────
+document.getElementById("pingBtn").addEventListener("click", async () => {
+  const val = document.getElementById("espIP").value.trim();
+  if (!val) { showToast("Enter IP first", true); return; }
+  espIP = val;
+  setIPStatus("", "Pinging…");
+  try {
+    const res = await fetch(`http://${espIP}/status`, { signal: AbortSignal.timeout(4000) });
+    if (res.ok) { setIPStatus("ok", `Online: ${espIP}`); showToast("ESP32 is online ✓"); }
+    else throw new Error();
+  } catch {
+    setIPStatus("err", `Cannot reach ${espIP}`);
+    showToast("ESP32 unreachable — check IP & WiFi", true);
+  }
+});
+
+// ── Log to Firestore ──────────────────────────────────────────────────────────
+// source = "UI Button" | "Manual Schedule" | "Low Food Mode" | etc.
+async function logFeedToFirestore(eventType, source) {
+  const now = new Date();
+  return addDoc(collection(db, "feeding_history"), {
+    event:     eventType,
+    source:    source || "UI",
+    date:      now.toLocaleDateString("en-US", {month:"2-digit", day:"2-digit", year:"numeric"}),
+    time:      now.toLocaleTimeString("en-US", {hour12:false, hour:"2-digit", minute:"2-digit", second:"2-digit"}),
+    timestamp: serverTimestamp()
+  });
+}
+
+// ── Send command ──────────────────────────────────────────────────────────────
+async function sendFeedCommand(path, eventType, source) {
+  if (!espIP) { showToast("Set ESP32 IP first", true); return; }
+
+  showOp("Sending command", `Connecting to ${espIP}…`);
+  setBtnsDisabled(true);
+
+  let espOk = false;
+  try {
+    const res = await fetch(`http://${espIP}${path}`, { signal: AbortSignal.timeout(5000) });
+    espOk = res.ok;
+  } catch (e) {
+    console.warn("ESP32 error:", e.message);
+  }
+
+  // Always log to Firebase from UI side too (ESP32 also logs independently)
+  // UI logs are the "UI triggered" events; ESP32 logs auto-scheduled ones.
+  // De-duplication: ESP32 logs the actual dispense; UI logs the command.
+  // To avoid double-counting, UI only logs for Instant / Manual events.
+  const uiLogTypes = ["Instant", "Manual"];
+  if (uiLogTypes.includes(eventType)) {
+    try {
+      await logFeedToFirestore(eventType, source || "UI Button");
+    } catch (fbErr) {
+      console.error("Firebase write error:", fbErr);
+    }
+  }
+  // For scheduled commands (/feed8 /feed12 /feed24), the ESP32 will log each
+  // actual dispense itself, so no UI-side log here to avoid duplicates.
+
+  hideOp();
+  setBtnsDisabled(false);
+
+  if (espOk) {
+    setIPStatus("ok", `Connected: ${espIP}`);
+    showToast(`${eventType} feed sent ✓`);
+  } else {
+    setIPStatus("err", `ESP32 offline`);
+    showToast("ESP32 offline — command may not have reached device", true);
+  }
+}
+
+function setBtnsDisabled(val) {
+  document.querySelectorAll(".feed-btn").forEach(b => { b.disabled = val; });
+}
+
+// ── Feed buttons ──────────────────────────────────────────────────────────────
+document.querySelectorAll(".feed-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const type   = btn.dataset.type || "Instant";
+    const path   = btn.dataset.path;
+    const source = type === "Instant" ? "UI Button" : "UI Schedule";
+    sendFeedCommand(path, type, source);
+  });
+});
+
+// ── Manual scheduler ──────────────────────────────────────────────────────────
+document.getElementById("setManualFeedBtn").addEventListener("click", () => {
+  const time = document.getElementById("manualTime").value;
+  if (!time) { showToast("Select a time first", true); return; }
+  const [h, m] = time.split(":").map(Number);
+  const now = new Date();
+  let sched = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+  if (sched <= now) sched.setDate(sched.getDate() + 1);
+  manualFeedTarget = sched;
+  manualFeedFired  = false;
+  document.getElementById("manualScheduled").textContent =
+    sched.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+  showToast(`Feed scheduled at ${time}`);
+});
+
+// ── LOW FOOD MODE TOGGLE ──────────────────────────────────────────────────────
+toggle.addEventListener("change", async () => {
+  const enabled = toggle.checked;
+  lowFoodModeState = enabled;
+  localStorage.setItem("lowFoodMode", enabled);
+  updateLowFoodUI(enabled);
+
+  if (!espIP) {
+    showToast("Save ESP32 IP first to sync Low Food Mode", true);
+    return;
+  }
+
+  const path = enabled ? "/lowFoodOn" : "/lowFoodOff";
+  try {
+    const res = await fetch(`http://${espIP}${path}`, { signal: AbortSignal.timeout(5000) });
+    if (res.ok) {
+      showToast(enabled ? "Low Food Mode ON — 24hr intervals active ✓" : "Low Food Mode OFF ✓");
+      // Log the mode change to Firebase
+      await logFeedToFirestore(
+        enabled ? "Low Food Mode ON" : "Low Food Mode OFF",
+        "UI Toggle"
+      );
+    } else {
+      showToast("ESP32 error — try again", true);
+      toggle.checked = !enabled;  // revert
+      lowFoodModeState = !enabled;
+      updateLowFoodUI(!enabled);
+    }
+  } catch {
+    showToast("ESP32 unreachable — mode saved locally only");
+    // Still update UI even if ESP32 is offline; will sync on next command
+  }
+});
+
+function updateLowFoodUI(active) {
+  const card    = document.getElementById("lowFoodCard");
+  const banner  = document.getElementById("lowFoodBanner");
+  const label   = document.getElementById("toggleLabel");
+  const status  = document.getElementById("lowFoodStatus");
+  const feedBtns = document.querySelectorAll(".feed-btn:not([data-path='/feedNow']):not([data-path='/feed24'])");
+
+  label.textContent = active ? "ON" : "OFF";
+  label.style.color = active ? "var(--warn)" : "var(--text-tertiary)";
+  card.classList.toggle("active", active);
+  banner.classList.toggle("visible", active);
+
+  if (active) {
+    status.textContent = "⚠ Schedule locked to 24-hour intervals — all shorter schedules are blocked";
+    status.style.color = "var(--warn)";
+    // Visually dim 8hr and 12hr buttons (24hr and Instant still allowed)
+    feedBtns.forEach(b => {
+      b.style.opacity = "0.4";
+      b.style.pointerEvents = "none";
+    });
+  } else {
+    status.textContent = "Schedule: normal operation";
+    status.style.color = "var(--text-tertiary)";
+    feedBtns.forEach(b => {
+      b.style.opacity = "";
+      b.style.pointerEvents = "";
+    });
+  }
+}
+
+// ── Real-time stats listener ──────────────────────────────────────────────────
+function startRealtimeStats() {
+  const q = query(collection(db, "feeding_history"), orderBy("timestamp", "desc"));
+  onSnapshot(q, (snap) => {
+    const all = snap.docs.map(d => d.data());
+    const todayStr = new Date().toLocaleDateString("en-US", {month:"2-digit", day:"2-digit", year:"numeric"});
+    // Count only actual feed events (not mode changes / schedule sets)
+    const feedEvents = all.filter(e => {
+      const ev = (e.event || "").toLowerCase();
+      return ev === "instant" || ev === "scheduled" || ev === "manual"
+          || ev.startsWith("auto") || ev.startsWith("auto scheduled");
+    });
+    const todayCount = feedEvents.filter(e => e.date === todayStr).length;
+    const last = feedEvents[0] || null;
+
+    document.getElementById("statTotal").textContent    = feedEvents.length;
+    document.getElementById("statToday").textContent    = todayCount;
+    document.getElementById("statLastTime").textContent = last ? last.time : "—";
+    document.getElementById("lastFeed").textContent     = last ? `${last.date} at ${last.time}` : "No feeds yet";
+  }, (err) => {
+    console.error("Firestore read error:", err);
+    ["statTotal","statToday","statLastTime"].forEach(id => document.getElementById(id).textContent = "!");
+    document.getElementById("lastFeed").textContent = "Firebase error — check rules";
+  });
+}
+
+// ── Page load ─────────────────────────────────────────────────────────────────
+window.addEventListener("load", () => {
+  startRealtimeStats();
+  const veil = document.getElementById("pageVeil");
+  veil.style.cssText = "opacity:1;transition:none";
+  requestAnimationFrame(() => {
+    veil.style.cssText = "opacity:0;transition:opacity 0.6s cubic-bezier(0.76,0,0.24,1)";
+  });
+});
+</script>
+</body>
+</html>
